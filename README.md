@@ -108,8 +108,3 @@ sim/        top-down simulation
 jetson/     plan for the standalone version
 tests/      pytest + node tests
 ```
-
-### Credits
-
-Concept, build and critique: Donglin Liu. Parts of the code were written with
-Claude (Anthropic) as a pair programmer; those commits say so.
