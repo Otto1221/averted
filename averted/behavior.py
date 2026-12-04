@@ -56,8 +56,8 @@ class Config:
     idle_speed: float = 12.0
 
     still_time: float = 3.0         # s of stillness before it starts to peek
-    still_rate_deg: float = 4.0     # deg/s of bearing change still counts as still
-    still_rate_m: float = 0.12      # m/s of distance change still counts as still
+    still_tol_deg: float = 3.0      # staying within this many degrees of where you stopped counts as still
+    still_tol_m: float = 0.10       # ...and within this many metres
     empty_timeout: float = 2.5      # s with no one before it gives up and goes home
 
     use_gaze: bool = False          # class build: face position only. Grant build: head pose too.
@@ -146,13 +146,16 @@ class MirrorBrain:
         v = min(viewers, key=lambda x: x.distance)   # the closest person is the one it avoids
         near = self.closeness(v)
 
-        moved = False
-        if self._last is not None and dt > 0:
-            az_rate = abs(v.azimuth - self._last.azimuth) / dt
-            d_rate = abs(v.distance - self._last.distance) / dt
-            moved = az_rate > c.still_rate_deg or d_rate > c.still_rate_m
-        self._still_timer = 0.0 if moved else self._still_timer + dt
-        self._last = v
+        # "Still" means staying inside a small zone around where you stopped.
+        # That ignores detector jitter and doesn't depend on the frame rate.
+        anchor = self._last
+        moved = anchor is not None and (abs(v.azimuth - anchor.azimuth) > c.still_tol_deg
+                                        or abs(v.distance - anchor.distance) > c.still_tol_m)
+        if anchor is None or moved:
+            self._last = v
+            self._still_timer = 0.0
+        else:
+            self._still_timer += dt
 
         tilt_away = c.shy_tilt * near
 

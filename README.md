@@ -56,6 +56,12 @@ asks for.
 - **flinch**: they moved while it was peeking, so snap away
 - **return**: (head-direction mode) they looked away, so drift back
 
+"Still" means staying inside a small zone around where you stopped, so a
+detector's pixel of jitter doesn't count as moving.
+[`averted/smoothing.py`](averted/smoothing.py) steadies the camera's reading,
+with a gap between "looking at it" and "looking away" so the mirror doesn't
+flicker when your head is right on the edge.
+
 It also avoids swinging past your face to get to the other side unless the
 mount runs out of travel, and when it has to, it does it fast.
 [`averted/motion.py`](averted/motion.py) shapes every move with speed and
@@ -100,7 +106,7 @@ Browser sketch: open `docs/index.html` through any local server
 ### Layout
 
 ```
-averted/    behavior, motion shaping, serial protocol, head pose, two-mirror mode
+averted/    behavior, motion shaping, smoothing, serial protocol, head pose, two-mirror mode
 laptop/     class build: webcam -> behavior -> Arduino
 firmware/   Arduino sketch
 docs/       browser sketch (GitHub Pages) and media

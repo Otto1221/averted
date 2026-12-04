@@ -13,7 +13,7 @@ export const defaultConfig = () => ({
   peekSpeed: 18, peekAccel: 40,
   flinchSpeed: 450, flinchAccel: 4000, flinchHold: 0.7,
   returnSpeed: 25, idleSpeed: 12,
-  stillTime: 3.0, stillRateDeg: 4.0, stillRateM: 0.12, emptyTimeout: 2.5,
+  stillTime: 3.0, stillTolDeg: 3.0, stillTolM: 0.10, emptyTimeout: 2.5,
   useGaze: false,
 });
 
@@ -78,14 +78,16 @@ export class MirrorBrain {
     const facing = v.facing !== false;
     const near = this.closeness(v);
 
-    let moved = false;
-    if (this.last && dt > 0) {
-      const azRate = Math.abs(v.azimuth - this.last.azimuth) / dt;
-      const dRate = Math.abs(v.distance - this.last.distance) / dt;
-      moved = azRate > c.stillRateDeg || dRate > c.stillRateM;
+    // "Still" means staying inside a small zone around where you stopped.
+    const anchor = this.last;
+    const moved = !!anchor && (Math.abs(v.azimuth - anchor.azimuth) > c.stillTolDeg ||
+                               Math.abs(v.distance - anchor.distance) > c.stillTolM);
+    if (!anchor || moved) {
+      this.last = v;
+      this.stillTimer = 0;
+    } else {
+      this.stillTimer += dt;
     }
-    this.stillTimer = moved ? 0 : this.stillTimer + dt;
-    this.last = v;
 
     const tiltAway = c.shyTilt * near;
 

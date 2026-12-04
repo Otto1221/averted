@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from averted.behavior import Config, MirrorBrain, Viewer  # noqa: E402
 from averted.motion import MotionLimiter  # noqa: E402
 from averted.protocol import encode  # noqa: E402
+from averted.smoothing import ViewerSmoother  # noqa: E402
 
 FACE_WIDTH_M = 0.15   # average adult face width, good enough to tell near from far
 
@@ -87,6 +88,7 @@ def main(argv=None) -> int:
         time.sleep(2.0)  # most Arduinos reset when the port opens
 
     brain = MirrorBrain(Config())
+    smoother = ViewerSmoother()
     pan, tilt = MotionLimiter(0.0), MotionLimiter(0.0)
     last = time.monotonic()
     last_state = None
@@ -104,6 +106,12 @@ def main(argv=None) -> int:
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             faces = cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(40, 40))
             viewers = faces_to_viewers(faces, frame.shape[1], args.hfov, args.flip)
+            if viewers:
+                # Only the closest person matters, so only they get smoothed.
+                closest = min(viewers, key=lambda v: v.distance)
+                viewers = [smoother.update(closest.azimuth, closest.distance)]
+            else:
+                smoother.reset()
 
             cmd = brain.update(viewers, dt)
             p = pan.step(cmd.pan, cmd.max_speed, cmd.max_accel, dt)

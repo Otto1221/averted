@@ -8,7 +8,9 @@ const MODEL_URL =
 
 const HFOV = 60;            // typical laptop webcam, degrees
 const EYE_GAP_M = 0.063;    // average distance between the outer eye corners is a bit more; fine for near/far
-const FACING_DEG = 18;      // head within this many degrees of straight on counts as "looking at it"
+const FACING_ON = 15;       // head turns within this many degrees of straight on: now looking at it
+const FACING_OFF = 22;      // head turns past this: no longer looking (the gap stops flicker)
+const SMOOTH = 0.35;        // 0..1, how quickly the smoothed position follows the raw one
 const VISIBLE_DEG = 22;     // how closely the mirror must point at you before you see yourself
 
 // A laptop is much closer than a gallery, so squeeze the distances.
@@ -23,6 +25,8 @@ let mode = null;            // "camera" | "mouse"
 let landmarker = null;
 let viewer = null;          // latest {azimuth, distance, facing} or null
 let lastT = performance.now();
+let smoothed = null;        // the closest face, steadied against detector jitter
+let noFaceSince = null;
 
 gazeBox.addEventListener("change", () => {
   brain = new MirrorBrain({ ...deskConfig, useGaze: gazeBox.checked });
@@ -36,12 +40,18 @@ async function startCamera() {
   await video.play();
   const { FaceLandmarker, FilesetResolver } = await import(`${MP_URL}/vision_bundle.mjs`);
   const files = await FilesetResolver.forVisionTasks(`${MP_URL}/wasm`);
-  landmarker = await FaceLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+  const options = (delegate) => ({
+    baseOptions: { modelAssetPath: MODEL_URL, delegate },
     runningMode: "VIDEO",
     numFaces: 3,
     outputFacialTransformationMatrixes: true,
   });
+  try {
+    landmarker = await FaceLandmarker.createFromOptions(files, options("GPU"));
+  } catch (err) {
+    console.warn("GPU face tracking unavailable, using CPU", err);
+    landmarker = await FaceLandmarker.createFromOptions(files, options("CPU"));
+  }
   mode = "camera";
   hint.textContent = "move around, then try looking away";
 }
@@ -67,9 +77,21 @@ function readFaces(now) {
       // Fallback: how far the nose sits off the middle of the eyes.
       yaw = ((nose.x - cx) / Math.max(Math.abs(l.x - r.x), 1e-3)) * 90;
     }
-    viewers.push({ azimuth, distance, facing: Math.abs(yaw) < FACING_DEG });
+    viewers.push({ azimuth, distance, yaw: Math.abs(yaw) });
   });
-  return viewers;
+  if (!viewers.length) { smoothed = null; return []; }
+  // Only the closest face matters. Smooth it, with hysteresis on "facing".
+  const v = viewers.reduce((a, b) => (b.distance < a.distance ? b : a));
+  if (!smoothed || Math.abs(v.azimuth - smoothed.azimuth) > 15) {
+    smoothed = { azimuth: v.azimuth, distance: v.distance, facing: v.yaw < FACING_ON };
+  } else {
+    smoothed = {
+      azimuth: smoothed.azimuth + SMOOTH * (v.azimuth - smoothed.azimuth),
+      distance: smoothed.distance + SMOOTH * (v.distance - smoothed.distance),
+      facing: smoothed.facing ? v.yaw < FACING_OFF : v.yaw < FACING_ON,
+    };
+  }
+  return [smoothed];
 }
 
 // ---------- mouse fallback ----------
@@ -93,7 +115,18 @@ function frame(now) {
   lastT = now;
 
   let viewers = [];
-  if (mode === "camera" && landmarker && video.readyState >= 2) viewers = readFaces(now);
+  if (mode === "camera" && landmarker && video.readyState >= 2) {
+    try {
+      viewers = readFaces(now);
+    } catch (err) {
+      console.warn(err);
+    }
+    if (viewers.length) noFaceSince = null;
+    else if (noFaceSince === null) noFaceSince = now;
+    hint.textContent = noFaceSince !== null && now - noFaceSince > 4000
+      ? "can't see a face: sit in front of the camera, with some light on you"
+      : "move around, then try looking away";
+  }
   else if (mode === "mouse") viewers = readMouse();
   viewer = viewers.length ? viewers.reduce((a, b) => (b.distance < a.distance ? b : a)) : null;
 
@@ -118,8 +151,9 @@ $("useCamera").addEventListener("click", async () => {
     await startCamera();
   } catch (err) {
     console.error(err);
-    hint.textContent = "couldn't start the camera, switched to the mouse";
+    if (video.srcObject) video.srcObject.getTracks().forEach((t) => t.stop());
     startMouse();
+    hint.textContent = "couldn't start face tracking here, so the mouse is you: move it around, hold space to look away";
   }
 });
 $("useMouse").addEventListener("click", () => { $("start").remove(); startMouse(); });

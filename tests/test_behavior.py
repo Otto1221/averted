@@ -172,3 +172,53 @@ def test_face_boxes_become_viewers():
     assert viewers[0].azimuth == pytest.approx(0.0, abs=0.01)
     assert viewers[1].azimuth > 20
     assert viewers[1].distance == pytest.approx(2 * viewers[0].distance)
+
+
+def test_jitter_does_not_stop_the_peek():
+    import random
+    from averted.smoothing import ViewerSmoother
+
+    random.seed(0)
+    raw_brain, smooth_brain = MirrorBrain(), MirrorBrain()
+    sm = ViewerSmoother()
+    for _ in range(int(4.0 / DT)):
+        az = 15 + random.uniform(-0.25, 0.25)       # about a pixel of detector jitter
+        d = 1.2 + random.uniform(-0.01, 0.01)
+        raw_brain.update([Viewer(az, d)], DT)
+        smooth_brain.update([sm.update(az, d)], DT)
+    # A pixel of jitter must not count as moving, with or without smoothing.
+    assert raw_brain.state == State.PEEK
+    assert smooth_brain.state == State.PEEK
+
+
+def test_slow_drift_eventually_counts_as_moving():
+    brain = MirrorBrain()
+    v = Viewer(15, 1.2)
+    run(brain, v, 3.5)
+    assert brain.state == State.PEEK
+    az = 15.0
+    for _ in range(int(2.0 / DT)):      # creep 2 deg/s: slow, but it adds up
+        az += 2.0 * DT
+        brain.update([Viewer(az, 1.2)], DT)
+        if brain.state == State.FLINCH:
+            break
+    assert brain.state == State.FLINCH
+
+
+def test_smoother_facing_hysteresis():
+    from averted.smoothing import ViewerSmoother
+
+    sm = ViewerSmoother(facing_on=15, facing_off=22)
+    assert sm.update(0, 1, yaw=10).facing
+    assert sm.update(0, 1, yaw=18).facing           # inside the band: stays facing
+    assert not sm.update(0, 1, yaw=25).facing
+    assert not sm.update(0, 1, yaw=18).facing       # inside the band: stays not facing
+    assert sm.update(0, 1, yaw=12).facing
+
+
+def test_smoother_does_not_blend_across_a_jump():
+    from averted.smoothing import ViewerSmoother
+
+    sm = ViewerSmoother()
+    sm.update(-30, 1)
+    assert sm.update(30, 1).azimuth == 30
