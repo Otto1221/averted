@@ -1,0 +1,5 @@
+numpy
+opencv-python>=4.8,<5   # OpenCV 5 dropped the Haar face cascade the class build uses
+pyserial                # only needed to talk to the Arduino
+matplotlib              # only needed for sim/simulate.py
+pytest
