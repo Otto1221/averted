@@ -2,41 +2,49 @@
 
 A mirror that won't look at you.
 
-**[Try it in your browser →](https://otto1221.github.io/averted/)** (uses your webcam; nothing leaves your computer)
+Face tracking is usually built to find your face and hand it back to you.
+Averted uses the same tools to keep it from you.
 
-![The mirror, simulated from above, turning away from a visitor](docs/media/sim.gif)
+**[Try it in your browser](https://otto1221.github.io/averted/)** · it uses your webcam, and nothing leaves your computer
 
-A small round mirror sits on a motorized mount at face height, with a camera
+<!-- Critique video (Dec 7, 2026) goes here: a person walking up and the mirror turning away. -->
+
+A small round mirror stands on a motorized mount at face height, with a camera
 beside it. Walk toward it and it turns away, faster the closer you get. Stand
-still long enough and it slowly comes back, then pulls away again the moment
+still long enough and it comes back, slowly, then pulls away again the moment
 you move. When the room is empty it goes back to facing no one.
 
-The next version follows which way your head is turned. Face it and it
-leaves. Look off to the side and it creeps back, so you only catch yourself
-out of the corner of your eye. Two mirrors stand side by side, and each one
-turns toward the other visitor: the only place to find your own face is in
-the mirror in front of a stranger.
+The camera looks at you very closely and saves nothing. A sign next to the
+mirror says it's watching. I count the sign as part of the work: a surveillance
+camera that refuses to do its job, and you still have to decide whether to
+trust it.
 
-Face tracking is usually built to find your face and hand it back to you.
-This uses the same tools to keep it from you.
+## Next: two mirrors
 
-Averted started as my final project for ART 2701 at Cornell, fall 2026.
-
-## Status
-
-| Part | Status |
-|---|---|
-| Behavior (avert, peek, flinch, return) | Written and unit tested, in Python and in the browser port |
-| Simulation (the GIFs here) | Runs anywhere: `python sim/simulate.py` |
-| Browser sketch | Mouse mode tested headless. Camera mode needs a real webcam to test. |
-| Class build: laptop + Arduino + 2 servos | Built for the ART 2701 critique on Dec 7, 2026. Video to come. |
-| Head direction (`averted/headpose.py`) | Math tested on synthetic faces, not yet on people |
-| Jetson Orin NX, standalone | Planned, see [`jetson/`](jetson/README.md) |
-| Two mirrors (`averted/stranger.py`) | Simulated only |
+The next version follows which way your head is turned. Face it and it leaves.
+Look away and it creeps back, so you only catch yourself out of the corner of
+your eye. Two mirrors stand side by side, and each one turns toward the other
+visitor. The only place to find your own face is in the mirror in front of a
+stranger.
 
 ![Two mirrors, each pointed at the other visitor](docs/media/stranger.gif)
 
-## How it decides
+It is planned for a two-week public showing on campus in April 2027. Getting
+there means a second mirror and mount, quieter and faster servos, a freestanding
+plinth, and moving the tracking onto an NVIDIA Jetson Orin NX I already own, so
+it runs on its own without a laptop.
+
+## Built so far
+
+The first version is one mirror, two servos, an Arduino, and face detection on
+a laptop. It is my final project for ART 2701 at Cornell, made for the critique on
+December 7, 2026. The browser sketch above runs the same behavior code.
+
+---
+
+## How it's built
+
+### How it decides
 
 All of the behavior lives in [`averted/behavior.py`](averted/behavior.py).
 Everything else just tells it where people are and carries out the angle it
@@ -54,15 +62,25 @@ mount runs out of travel, and when it has to, it does it fast.
 acceleration limits, which is the difference between looking nervous and
 looking like a machine.
 
+![The mirror, simulated from above, turning away from a visitor](docs/media/sim.gif)
+
 ![Mirror angle over time](docs/media/pan_trace.png)
 
-## Privacy
+### Status
 
-The camera looks at you closely and saves nothing. Frames are processed in
-memory and dropped. Nothing is recorded, stored, or sent anywhere. The public
-version will have a sign next to it saying the mirror is watching.
+| Part | Status |
+|---|---|
+| Behavior (avert, peek, flinch, return) | Written and unit tested, in Python and in the browser port |
+| Simulation | Runs anywhere: `python sim/simulate.py` |
+| Class build: laptop, Arduino, 2 servos | Built for the ART 2701 critique, Dec 7, 2026 |
+| Browser sketch | Live at the link above |
+| Head direction (`averted/headpose.py`) | Math tested on synthetic faces |
+| Two mirrors (`averted/stranger.py`) | Simulated |
+| Jetson Orin NX, standalone | Next, see [`jetson/`](jetson/README.md) |
 
-## Running it
+Frames are processed in memory and dropped. Nothing is recorded, stored, or sent anywhere.
+
+### Running it
 
 ```bash
 pip install -r requirements.txt
@@ -79,7 +97,7 @@ drifts home if the computer goes quiet.
 Browser sketch: open `docs/index.html` through any local server
 (`python -m http.server -d docs`), or use the GitHub Pages link above.
 
-## Layout
+### Layout
 
 ```
 averted/    behavior, motion shaping, serial protocol, head pose, two-mirror mode
@@ -91,7 +109,7 @@ jetson/     plan for the standalone version
 tests/      pytest + node tests
 ```
 
-## Credits
+### Credits
 
 Concept, build and critique: Donglin Liu. Parts of the code were written with
 Claude (Anthropic) as a pair programmer; those commits say so.
